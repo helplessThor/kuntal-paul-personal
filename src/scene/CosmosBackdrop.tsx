@@ -168,36 +168,73 @@ const nebulaFragmentShader = /* glsl */ `
     return v;
   }
 
+  float nebulaPocket(vec3 d, vec3 center, float spread, float seed, float time) {
+    float ang = length(d - normalize(center));
+    float env = exp(-ang * ang * spread);
+    if (env < 0.005) return 0.0;
+    vec3 p = d * 4.2 + vec3(seed, -seed * 0.7, seed * 1.3);
+    float w = fbm(p + vec3(time * 0.004, 0.0, -time * 0.003));
+    float n = fbm(p * 1.65 + vec3(w * 1.35));
+    return smoothstep(0.26, 0.88, n) * env;
+  }
+
   void main() {
     vec3 d = normalize(vDir);
 
-    // Narrow, natural diagonal Milky Way galactic band against true pitch-black vacuum
+    // Natural diagonal Milky Way galactic band against dark obsidian vacuum
     float galLat = d.y * 0.84 + d.x * 0.42 + sin(d.z * 2.1) * 0.14;
-    float galacticBand = exp(-abs(galLat) * 9.5);
+    float galacticBand = exp(-abs(galLat) * 6.8);
 
     float n1 = fbm(d * 3.1 + vec3(uTime * 0.004, 0.0, -uTime * 0.003));
     float n2 = fbm(d * 6.8 - vec3(0.0, uTime * 0.004, uTime * 0.005));
 
     // Realistic dark interstellar dust rift carving through the Milky Way spine
-    float darkRift = smoothstep(0.42, 0.72, fbm(d * 9.2 + vec3(2.1))) * exp(-abs(galLat) * 16.0) * 0.85;
+    float darkRift = smoothstep(0.42, 0.74, fbm(d * 9.0 + vec3(2.1))) * exp(-abs(galLat) * 14.0) * 0.78;
+    float dustCloud = smoothstep(0.32, 0.88, n1 * 0.65 + n2 * 0.45) * galacticBand;
+    float coreDust = pow(max(dustCloud, 0.0), 1.9);
 
-    float dustCloud = smoothstep(0.36, 0.88, n1 * 0.65 + n2 * 0.45) * galacticBand;
-    float coreDust = pow(max(dustCloud, 0.0), 2.1);
+    // Base dark obsidian space vacuum
+    vec3 col = vec3(0.002, 0.003, 0.007);
 
-    // True obsidian space vacuum (~90% pitch black) with subtle realistic galactic dust
-    vec3 voidBlack = vec3(0.001, 0.0015, 0.004);
+    // Milky Way spine glow
+    vec3 sidMwMist = vec3(0.055, 0.045, 0.082);
+    vec3 sidMwWarm = vec3(0.24, 0.125, 0.052);
+    vec3 starkMwMist = vec3(0.018, 0.062, 0.125);
+    vec3 starkMwGlow = vec3(0.032, 0.15, 0.25);
 
-    // SIDDHANTA: Subtle warm amber-bronze & faint slate-blue Milky Way dust (zero purple fog)
-    vec3 sidMist = vec3(0.028, 0.024, 0.042);
-    vec3 sidWarm = vec3(0.16, 0.08, 0.032);
-    vec3 sidCol = voidBlack + (sidMist * dustCloud + sidWarm * coreDust) * (1.0 - darkRift);
+    vec3 mwSid = (sidMwMist * dustCloud + sidMwWarm * coreDust) * (1.0 - darkRift);
+    vec3 mwStark = (starkMwMist * dustCloud + starkMwGlow * coreDust) * (1.0 - darkRift);
+    col += mix(mwSid, mwStark, uThemeBlend);
 
-    // STARK: Pitch black with faint deep-sapphire ionized galactic band
-    vec3 starkMist = vec3(0.008, 0.032, 0.068);
-    vec3 starkGlow = vec3(0.018, 0.09, 0.16);
-    vec3 starkCol = voidBlack + (starkMist * dustCloud + starkGlow * coreDust) * (1.0 - darkRift);
+    // 1. Carina Nebula (Upper-Left sky: JWST golden-ochre Cosmic Cliffs + ionized teal O-III wisps)
+    float carina = nebulaPocket(d, vec3(-0.48, 0.24, -0.84), 6.2, 3.1, uTime);
+    float carinaCore = pow(max(carina, 0.0), 1.8);
+    vec3 carinaSid = vec3(0.06, 0.22, 0.30) * carina * 0.85 + vec3(0.52, 0.24, 0.07) * carinaCore * 1.15;
+    vec3 carinaStark = vec3(0.03, 0.20, 0.38) * carina * 0.95 + vec3(0.10, 0.42, 0.56) * carinaCore;
+    col += mix(carinaSid, carinaStark, uThemeBlend);
 
-    vec3 col = mix(sidCol, starkCol, uThemeBlend);
+    // 2. Orion / Lagoon H-Alpha Emission Nebula (Right sky: ruby-crimson filaments + warm peach nursery core)
+    float orion = nebulaPocket(d, vec3(0.52, 0.14, -0.84), 6.8, 7.4, uTime);
+    float orionCore = pow(max(orion, 0.0), 2.0);
+    vec3 orionSid = vec3(0.36, 0.07, 0.18) * orion * 0.95 + vec3(0.68, 0.36, 0.26) * orionCore * 1.05;
+    vec3 orionStark = vec3(0.10, 0.14, 0.40) * orion * 0.9 + vec3(0.16, 0.46, 0.65) * orionCore;
+    col += mix(orionSid, orionStark, uThemeBlend);
+
+    // 3. Eagle Reflection Nebula (Lower-Back sky: deep sapphire reflection cloud + faint amber veins)
+    float eagle = nebulaPocket(d, vec3(0.06, -0.34, -0.93), 5.6, 11.8, uTime);
+    float eagleCore = pow(max(eagle, 0.0), 1.9);
+    vec3 eagleSid = vec3(0.05, 0.14, 0.34) * eagle * 0.9 + vec3(0.42, 0.22, 0.08) * eagleCore * 0.85;
+    vec3 eagleStark = vec3(0.02, 0.18, 0.38) * eagle * 0.95 + vec3(0.08, 0.38, 0.55) * eagleCore;
+    col += mix(eagleSid, eagleStark, uThemeBlend);
+
+    // 4. Helix / Veil Planetary Nebulae (Opposite hemisphere for 360-degree deep-space richness)
+    float helix = nebulaPocket(d, vec3(-0.36, 0.22, 0.90), 6.5, 16.2, uTime);
+    float veil = nebulaPocket(d, vec3(0.60, -0.18, 0.78), 7.2, 21.5, uTime);
+    vec3 oppositeSid = (vec3(0.05, 0.28, 0.34) * helix + vec3(0.36, 0.10, 0.18) * pow(max(helix, 0.0), 2.0))
+                     + (vec3(0.28, 0.12, 0.32) * veil + vec3(0.48, 0.22, 0.10) * pow(max(veil, 0.0), 1.9));
+    vec3 oppositeStark = vec3(0.03, 0.24, 0.42) * (helix + veil);
+    col += mix(oppositeSid, oppositeStark, uThemeBlend);
+
     gl_FragColor = vec4(col, 1.0);
   }
 `;
