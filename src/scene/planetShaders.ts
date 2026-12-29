@@ -127,19 +127,20 @@ const PLANET_SURFACE_FRAGMENT = /* glsl */ `
     float hz = sampleHeight(normalize(p + vec3(0.0, 0.0, eps)));
     vec3 grad = vec3(hx - h, hy - h, hz - h) / eps;
 
-    vec3 N = normalize(vWorldNormal - grad * (uBiome == 2 ? 0.06 : 0.22));
+    vec3 N = normalize(vWorldNormal - grad * (uBiome == 2 ? 0.08 : 0.34));
     // Light emanates from the central Surya-Eldritch Core at world origin (0,0,0)
     vec3 L = normalize(-vWorldPos + vec3(1e-5));
-    // Soft fill light so the dark side retains subtle cosmic starlight
+    // Minimal cosmic starlight fill so night hemispheres fall into dramatic space shadow
     vec3 L2 = normalize(vec3(0.35, 0.7, 0.5));
     vec3 V = normalize(cameraPosition - vWorldPos + vec3(1e-5));
     vec3 H = normalize(L + V + vec3(1e-5));
 
     float NdotL = dot(N, L);
-    float diffuse = smoothstep(-0.18, 0.88, NdotL);
-    float fill = max(dot(N, L2), 0.0) * 0.14;
-    float nightMask = smoothstep(0.12, -0.35, NdotL);
-    float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0), 3.1);
+    float diffuse = smoothstep(-0.10, 0.85, NdotL);
+    float fill = max(dot(N, L2), 0.0) * 0.032;
+    float nightMask = smoothstep(0.08, -0.32, NdotL);
+    float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0), 3.6);
+    float micro = noise3D(p * 24.0 + vec3(uSeed * 4.0)) - 0.5;
 
     vec3 albedo = uPrimaryColor;
     vec3 emissive = vec3(0.0);
@@ -165,25 +166,27 @@ const PLANET_SURFACE_FRAGMENT = /* glsl */ `
       specStrength = mix(0.12, 0.88, oceanMask);
       specPower = mix(18.0, 64.0, oceanMask);
 
-      // Night-side city / road telemetry lights on land
-      float cityNoise = noise3D(p * 34.0 + vec3(uSeed * 9.0));
-      float cityClusters = smoothstep(0.74, 0.93, cityNoise) * (1.0 - oceanMask) * smoothstep(0.49, 0.62, h);
-      vec3 cityTint = mix(vec3(1.0, 0.74, 0.28), vec3(0.15, 0.92, 1.0), uThemeBlend);
-      emissive += cityTint * cityClusters * nightMask * 1.45;
+      // Ultra-fine coastal city / road telemetry micro-clusters on dark side
+      float region = smoothstep(0.54, 0.82, noise3D(p * 15.0 + vec3(uSeed * 3.0)));
+      float cityDots = smoothstep(0.76, 0.94, noise3D(p * 64.0 + vec3(uSeed * 9.0))) * region;
+      float coastMask = (1.0 - oceanMask) * smoothstep(0.48, 0.64, h);
+      vec3 cityTint = mix(vec3(1.0, 0.72, 0.28), vec3(0.18, 0.9, 1.0), uThemeBlend);
+      emissive += cityTint * cityDots * coastMask * nightMask * 1.15;
     } else if (uBiome == 1) {
       // Emerald biosphere exoplanet (BusBabu / Sovereign Jewel)
-      float seaLevel = 0.46;
+      float seaLevel = 0.47;
       float oceanMask = 1.0 - smoothstep(seaLevel - 0.02, seaLevel + 0.02, h);
-      vec3 oceanCol = mix(vec3(0.02, 0.16, 0.18), uPrimaryColor * 0.85, smoothstep(0.2, seaLevel, h));
-      vec3 canopyCol = mix(uPrimaryColor, uSecondaryColor, smoothstep(seaLevel, 0.76, h));
-      vec3 peakCol = mix(uSecondaryColor, vec3(0.95, 0.9, 0.72), smoothstep(0.72, 0.92, h));
-      albedo = mix(peakCol, mix(canopyCol, oceanCol, oceanMask), 0.85);
-      specStrength = mix(0.22, 0.82, oceanMask);
-      specPower = mix(22.0, 56.0, oceanMask);
+      vec3 oceanCol = mix(vec3(0.012, 0.09, 0.13), uPrimaryColor * 0.62, smoothstep(0.2, seaLevel, h));
+      vec3 canopyCol = mix(uPrimaryColor * 0.85, uSecondaryColor * 0.82, smoothstep(seaLevel, 0.76, h));
+      vec3 peakCol = mix(uSecondaryColor * 0.85, vec3(0.88, 0.85, 0.76), smoothstep(0.74, 0.92, h));
+      albedo = mix(peakCol, mix(canopyCol, oceanCol, oceanMask), 0.88) + micro * 0.04;
+      specStrength = mix(0.16, 0.86, oceanMask);
+      specPower = mix(22.0, 64.0, oceanMask);
 
-      // Glowing bioluminescent transit corridors on dark side
-      float veins = smoothstep(0.68, 0.88, noise3D(p * 26.0 + vec3(uSeed * 5.0)));
-      emissive += uAccentColor * veins * nightMask * (1.0 - oceanMask * 0.5) * 1.35;
+      // Ultra-fine golden metropolitan transit clusters on night side (no chunky blobs)
+      float metroRegion = smoothstep(0.56, 0.84, noise3D(p * 14.0 + vec3(uSeed * 2.0)));
+      float metroFine = smoothstep(0.75, 0.94, noise3D(p * 62.0 + vec3(uSeed * 5.0))) * metroRegion;
+      emissive += uAccentColor * metroFine * nightMask * (1.0 - oceanMask) * 1.05;
     } else if (uBiome == 2) {
       // Banded Saturn / Jupiter gas giant (Telecom DQ / Deloitte Medallion)
       vec3 sp = p * 2.5 + vec3(uSeed * 4.0);
@@ -229,10 +232,10 @@ const PLANET_SURFACE_FRAGMENT = /* glsl */ `
     float terminator = smoothstep(-0.22, 0.04, NdotL) * smoothstep(0.32, 0.02, NdotL);
     vec3 twilightCol = mix(vec3(1.0, 0.46, 0.16), vec3(0.18, 0.76, 1.0), uThemeBlend);
 
-    vec3 sunColor = mix(vec3(1.0, 0.93, 0.82), vec3(0.84, 0.96, 1.0), uThemeBlend);
-    vec3 lit = albedo * (diffuse * sunColor * 1.18 + fill + 0.05) + sunColor * spec;
-    lit += twilightCol * terminator * 0.22;
-    lit += uAccentColor * fresnel * (0.55 + diffuse * 0.55 + uHover * 0.45);
+    vec3 sunColor = mix(vec3(1.0, 0.94, 0.86), vec3(0.86, 0.96, 1.0), uThemeBlend);
+    vec3 lit = albedo * (diffuse * sunColor * 1.24 + fill + 0.015) + sunColor * spec;
+    lit += twilightCol * terminator * 0.18;
+    lit += uAccentColor * fresnel * (0.28 + diffuse * 0.65 + uHover * 0.4);
     lit += emissive;
 
     gl_FragColor = vec4(lit, 1.0);
@@ -266,13 +269,14 @@ const ATMOSPHERE_FRAGMENT = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWorldPos + vec3(1e-5));
     vec3 L = normalize(-vWorldPos + vec3(1e-5));
 
-    // BackSide sphere: invert dot product for outer limb glow
+    // BackSide outer atmosphere sphere: viewRim = 0 at outer silhouette edge, peaks at planet horizon!
+    // Raising viewRim to a power makes the glow peak tightly on the horizon and dissolve to ZERO at the outer edge.
     float viewRim = max(0.0, dot(-N, V));
-    float limb = pow(max(1.0 - viewRim, 0.0), 2.8);
-    float sunFacing = smoothstep(-0.45, 0.75, dot(N, L));
-    float alpha = limb * (0.32 + 0.68 * sunFacing) * uIntensity;
+    float limb = pow(viewRim, 2.8) * 2.85;
+    float sunFacing = smoothstep(-0.35, 0.78, dot(N, L));
+    float alpha = limb * (0.12 + 0.88 * sunFacing) * uIntensity;
 
-    gl_FragColor = vec4(uColor * (1.25 + sunFacing * 0.65), clamp(alpha, 0.0, 0.92));
+    gl_FragColor = vec4(uColor * (1.05 + sunFacing * 0.65), clamp(alpha, 0.0, 0.85));
   }
 `;
 
@@ -606,6 +610,65 @@ export function createAccretionMaterial(params: {
       uOuterRadius: { value: params.outerRadius },
       uInnerColor: { value: new THREE.Color(params.innerColor) },
       uOuterColor: { value: new THREE.Color(params.outerColor) },
+    },
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+}
+
+// ============================================================================
+// 7. VOLUMETRIC FEATHERED RELATIVISTIC PULSAR JET SHADER
+// ============================================================================
+const PULSAR_JET_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const PULSAR_JET_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uColor;
+
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+
+  void main() {
+    vec3 N = normalize(vWorldNormal + vec3(1e-5));
+    vec3 V = normalize(cameraPosition - vWorldPos + vec3(1e-5));
+
+    // Soft radial edge feathering (0 at cylinder edges, bright along center core)
+    float radialSoft = pow(abs(dot(N, V)), 2.2);
+    // Smooth fade out along beam length from pole to deep space
+    float axialFade = smoothstep(0.0, 0.16, vUv.y) * pow(max(1.0 - vUv.y, 0.0), 1.85);
+    float pulse = 0.72 + 0.28 * sin(vUv.y * 18.0 - uTime * 9.0);
+
+    float alpha = radialSoft * axialFade * pulse * 0.78;
+    if (alpha < 0.005) discard;
+
+    vec3 col = mix(uColor, vec3(1.0, 0.98, 0.95), radialSoft * 0.55) * 1.45;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+export function createPulsarJetMaterial(color = '#93c5fd'): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: PULSAR_JET_VERTEX,
+    fragmentShader: PULSAR_JET_FRAGMENT,
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(color) },
     },
     side: THREE.DoubleSide,
     transparent: true,

@@ -54,9 +54,9 @@ export function CosmosScene({ onDprChange }: CosmosSceneProps) {
         onIncline={() => onDprChange([1, 2])}
       />
 
-      <ambientLight intensity={0.34} color="#cbd5e1" />
-      <directionalLight ref={keyLightRef} position={[18, 24, 16]} intensity={1.35} />
-      <directionalLight ref={rimLightRef} position={[-22, -12, -18]} intensity={0.85} />
+      <ambientLight intensity={0.12} color="#94a3b8" />
+      <directionalLight ref={keyLightRef} position={[18, 24, 16]} intensity={1.1} />
+      <directionalLight ref={rimLightRef} position={[-22, -12, -18]} intensity={0.45} />
 
       <CosmosBackdrop />
       <GolayantraCore />

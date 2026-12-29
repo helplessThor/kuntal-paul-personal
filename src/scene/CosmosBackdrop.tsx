@@ -3,8 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { cosmosRuntime } from '../store/useCosmosStore';
 
-const STAR_COUNT = 8000;
-const DUST_COUNT = 2800;
+const STAR_COUNT = 8500;
+const DUST_COUNT = 2200;
 
 const starVertexShader = /* glsl */ `
   attribute float aSize;
@@ -29,22 +29,24 @@ const starVertexShader = /* glsl */ `
     vec2 ndc = clipPos.xy / max(clipPos.w, 0.001);
     vec2 delta = ndc - uPointer;
     float d2 = dot(delta, delta);
-    float pull = exp(-d2 * 5.2) * 0.6;
+    float pull = exp(-d2 * 5.2) * 0.48;
     pos.xy -= normalize(delta + vec2(0.0001)) * pull * (0.35 + 0.65 * sin(aPhase));
 
     mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float twinkle = 0.72 + 0.28 * sin(uTime * 1.9 + aPhase * 6.2831);
+    float twinkle = 0.78 + 0.22 * sin(uTime * 1.7 + aPhase * 6.2831);
     vTwinkle = twinkle;
     vSpike = aSpike;
 
-    vec3 starkTint = mix(vec3(0.58, 0.9, 1.0), vec3(0.88, 0.97, 1.0), 0.5);
-    vColor = mix(aColor, mix(aColor, starkTint, 0.48), uThemeBlend);
+    vec3 starkTint = mix(vec3(0.62, 0.9, 1.0), vec3(0.92, 0.98, 1.0), 0.55);
+    vColor = mix(aColor, mix(aColor, starkTint, 0.35), uThemeBlend);
 
-    float distScale = 235.0 / max(-mvPosition.z, 1.0);
-    float spikeBoost = mix(1.0, 2.35, aSpike);
-    gl_PointSize = clamp(aSize * distScale * twinkle * spikeBoost, 1.2, 22.0);
+    // Razor-sharp pinpoint astrophotography sizing (no blurry snowballs)
+    float distScale = 145.0 / max(-mvPosition.z, 1.0);
+    float maxPt = mix(3.1, 10.5, aSpike);
+    float spikeBoost = mix(1.0, 2.2, aSpike);
+    gl_PointSize = clamp(aSize * distScale * twinkle * spikeBoost, 1.0, maxPt);
   }
 `;
 
@@ -58,23 +60,23 @@ const starFragmentShader = /* glsl */ `
     float r = length(c);
     if (r > 0.5) discard;
 
-    // Bright photosphere core + soft atmospheric halo
-    float core = exp(-r * 13.0);
-    float halo = pow(max(1.0 - r * 2.0, 0.0), 2.8) * 0.65;
+    // Crisp pinpoint photosphere core
+    float core = exp(-r * 20.0);
+    float halo = pow(max(1.0 - r * 2.0, 0.0), 3.6) * 0.42;
 
-    // Realistic 4-point Hubble/JWST optical diffraction spikes on brightest stars
-    float spikeX = exp(-abs(c.y) * 46.0) * exp(-abs(c.x) * 6.5);
-    float spikeY = exp(-abs(c.x) * 46.0) * exp(-abs(c.y) * 6.5);
-    float spikes = (spikeX + spikeY) * vSpike * 0.85;
+    // Delicate 4-point optical diffraction glint only on rarest 2.5% hero stars
+    float spikeX = exp(-abs(c.y) * 58.0) * exp(-abs(c.x) * 7.5);
+    float spikeY = exp(-abs(c.x) * 58.0) * exp(-abs(c.y) * 7.5);
+    float spikes = (spikeX + spikeY) * vSpike * 0.75;
 
-    float brightness = core * 1.65 + halo + spikes;
-    vec3 col = vColor * brightness * (1.05 + 0.45 * vTwinkle);
+    float brightness = core * 1.85 + halo + spikes;
+    vec3 col = vColor * brightness * (0.95 + 0.35 * vTwinkle);
     float alpha = clamp(brightness, 0.0, 1.0) * smoothstep(0.5, 0.42, r);
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
-// Volumetric drifting cosmic dust & glowing ember particles throughout the solar system
+// Ultra-fine drifting cosmic micro-dust for subtle 3D parallax in dark space
 const dustVertexShader = /* glsl */ `
   attribute float aSize;
   attribute float aPhase;
@@ -86,12 +88,12 @@ const dustVertexShader = /* glsl */ `
   varying vec3 vColor;
 
   void main() {
-    float angle = uTime * (0.015 + 0.01 * sin(aPhase * 12.0));
+    float angle = uTime * (0.012 + 0.008 * sin(aPhase * 12.0));
     float c = cos(angle);
     float s = sin(angle);
     vec3 pos = vec3(
       position.x * c - position.z * s,
-      position.y + sin(uTime * 0.45 + aPhase * 6.2831) * 0.55,
+      position.y + sin(uTime * 0.4 + aPhase * 6.2831) * 0.45,
       position.x * s + position.z * c
     );
 
@@ -99,13 +101,13 @@ const dustVertexShader = /* glsl */ `
     gl_Position = projectionMatrix * mvPos;
 
     float dist = max(-mvPos.z, 1.0);
-    gl_PointSize = clamp(aSize * (130.0 / dist), 1.0, 9.0);
+    gl_PointSize = clamp(aSize * (80.0 / dist), 0.9, 3.6);
 
-    float fade = smoothstep(4.0, 14.0, dist) * smoothstep(78.0, 26.0, dist);
-    vAlpha = fade * (0.25 + 0.35 * sin(uTime * 1.2 + aPhase * 6.2831));
+    float fade = smoothstep(5.0, 15.0, dist) * smoothstep(72.0, 26.0, dist);
+    vAlpha = fade * (0.11 + 0.14 * sin(uTime * 1.1 + aPhase * 6.2831));
 
-    vec3 sidDust = mix(vec3(1.0, 0.68, 0.25), vec3(0.95, 0.42, 0.14), fract(aPhase * 3.7));
-    vec3 starkDust = mix(vec3(0.0, 0.88, 1.0), vec3(0.45, 0.78, 1.0), fract(aPhase * 3.7));
+    vec3 sidDust = mix(vec3(0.95, 0.72, 0.42), vec3(0.75, 0.62, 0.55), fract(aPhase * 3.7));
+    vec3 starkDust = mix(vec3(0.35, 0.85, 1.0), vec3(0.65, 0.88, 1.0), fract(aPhase * 3.7));
     vColor = mix(sidDust, starkDust, uThemeBlend);
   }
 `;
@@ -118,8 +120,8 @@ const dustFragmentShader = /* glsl */ `
     vec2 c = gl_PointCoord - vec2(0.5);
     float r = length(c);
     if (r > 0.5) discard;
-    float glow = pow(max(1.0 - r * 2.0, 0.0), 2.4);
-    gl_FragColor = vec4(vColor * 1.35, glow * vAlpha);
+    float glow = pow(max(1.0 - r * 2.0, 0.0), 2.8);
+    gl_FragColor = vec4(vColor * 1.1, glow * vAlpha);
   }
 `;
 
@@ -160,7 +162,7 @@ const nebulaFragmentShader = /* glsl */ `
     float a = 0.5;
     for (int i = 0; i < 4; i++) {
       v += a * noise(p);
-      p = p * 2.02 + vec3(0.17, 0.31, 0.11);
+      p = p * 2.04 + vec3(0.17, 0.31, 0.11);
       a *= 0.5;
     }
     return v;
@@ -168,30 +170,32 @@ const nebulaFragmentShader = /* glsl */ `
 
   void main() {
     vec3 d = normalize(vDir);
-    // Tilted Milky Way Galactic Plane + dark interstellar dust lanes
-    float galLat = d.y * 0.88 + d.x * 0.35 + sin(d.z * 2.4) * 0.16;
-    float galacticBand = exp(-abs(galLat) * 4.2);
 
-    float n1 = fbm(d * 2.8 + vec3(uTime * 0.008, 0.0, -uTime * 0.006));
-    float n2 = fbm(d * 6.2 - vec3(0.0, uTime * 0.007, uTime * 0.01));
-    float darkLane = smoothstep(0.46, 0.72, fbm(d * 8.5 + vec3(1.4))) * galacticBand * 0.62;
+    // Narrow, natural diagonal Milky Way galactic band against true pitch-black vacuum
+    float galLat = d.y * 0.84 + d.x * 0.42 + sin(d.z * 2.1) * 0.14;
+    float galacticBand = exp(-abs(galLat) * 9.5);
 
-    float emission = smoothstep(0.30, 0.86, n1 * 0.68 + n2 * 0.42) * (0.28 + 0.95 * galacticBand);
-    float hotCloud = pow(max(emission, 0.0), 2.1);
+    float n1 = fbm(d * 3.1 + vec3(uTime * 0.004, 0.0, -uTime * 0.003));
+    float n2 = fbm(d * 6.8 - vec3(0.0, uTime * 0.004, uTime * 0.005));
 
-    // SIDDHANTA: Deep astrophotography void + violet-rose H-alpha + Surya gold dust clouds
-    vec3 sidBase = vec3(0.006, 0.008, 0.022);
-    vec3 sidNeb = vec3(0.14, 0.045, 0.18);
-    vec3 sidGold = vec3(0.56, 0.24, 0.06);
-    vec3 sidCol = sidBase + sidNeb * emission * 0.95 + sidGold * hotCloud * 0.9;
-    sidCol *= (1.0 - darkLane);
+    // Realistic dark interstellar dust rift carving through the Milky Way spine
+    float darkRift = smoothstep(0.42, 0.72, fbm(d * 9.2 + vec3(2.1))) * exp(-abs(galLat) * 16.0) * 0.85;
 
-    // STARK: Deep obsidian sapphire + cyan-blue ionized emission nebula
-    vec3 starkBase = vec3(0.004, 0.010, 0.028);
-    vec3 starkNeb = vec3(0.02, 0.13, 0.28);
-    vec3 starkCyan = vec3(0.05, 0.42, 0.62);
-    vec3 starkCol = starkBase + starkNeb * emission * 0.95 + starkCyan * hotCloud * 0.82;
-    starkCol *= (1.0 - darkLane);
+    float dustCloud = smoothstep(0.36, 0.88, n1 * 0.65 + n2 * 0.45) * galacticBand;
+    float coreDust = pow(max(dustCloud, 0.0), 2.1);
+
+    // True obsidian space vacuum (~90% pitch black) with subtle realistic galactic dust
+    vec3 voidBlack = vec3(0.001, 0.0015, 0.004);
+
+    // SIDDHANTA: Subtle warm amber-bronze & faint slate-blue Milky Way dust (zero purple fog)
+    vec3 sidMist = vec3(0.028, 0.024, 0.042);
+    vec3 sidWarm = vec3(0.16, 0.08, 0.032);
+    vec3 sidCol = voidBlack + (sidMist * dustCloud + sidWarm * coreDust) * (1.0 - darkRift);
+
+    // STARK: Pitch black with faint deep-sapphire ionized galactic band
+    vec3 starkMist = vec3(0.008, 0.032, 0.068);
+    vec3 starkGlow = vec3(0.018, 0.09, 0.16);
+    vec3 starkCol = voidBlack + (starkMist * dustCloud + starkGlow * coreDust) * (1.0 - darkRift);
 
     vec3 col = mix(sidCol, starkCol, uThemeBlend);
     gl_FragColor = vec4(col, 1.0);
@@ -207,7 +211,7 @@ export function CosmosBackdrop() {
   const nakshatraGroupRef = useRef<THREE.Group>(null);
   const starkGridRef = useRef<THREE.LineSegments>(null);
 
-  // 8,000-star astrophotography GPU BufferGeometry (with diffraction spikes on brightest 6%)
+  // 8,500 pinpoint astrophotography stars
   const starGeometry = useMemo(() => {
     const positions = new Float32Array(STAR_COUNT * 3);
     const colors = new Float32Array(STAR_COUNT * 3);
@@ -215,7 +219,6 @@ export function CosmosBackdrop() {
     const phases = new Float32Array(STAR_COUNT);
     const spikes = new Float32Array(STAR_COUNT);
 
-    // Accurate blackbody stellar temperature palette (O, B, A, F, G, K, M)
     const palette = [
       new THREE.Color('#9bb8ff'),
       new THREE.Color('#cad7ff'),
@@ -226,16 +229,29 @@ export function CosmosBackdrop() {
     ];
 
     for (let i = 0; i < STAR_COUNT; i++) {
-      const r = 48 + Math.random() * 102;
+      const r = 52 + Math.random() * 102;
       const theta = Math.random() * Math.PI * 2;
-      // Bias 35% of stars toward the tilted galactic band for authentic Milky Way density
-      const inBand = Math.random() < 0.35;
-      const u = inBand ? (Math.random() - 0.5) * 0.42 : Math.random() * 2 - 1;
+      // Concentrate 40% of stars near the natural diagonal Milky Way band
+      const inBand = Math.random() < 0.4;
+      const u = inBand ? (Math.random() - 0.5) * 0.28 : Math.random() * 2 - 1;
       const phi = Math.acos(THREE.MathUtils.clamp(u, -1, 1));
 
-      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.cos(phi);
-      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      let x = r * Math.sin(phi) * Math.cos(theta);
+      let y = r * Math.cos(phi);
+      const z = r * Math.sin(phi) * Math.sin(theta);
+
+      if (inBand) {
+        // Tilt the concentrated star band to align with the Milky Way dome
+        const tilt = 0.46;
+        const ny = y * Math.cos(tilt) - x * Math.sin(tilt);
+        const nx = y * Math.sin(tilt) + x * Math.cos(tilt);
+        x = nx;
+        y = ny;
+      }
+
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = z;
 
       const c = palette[Math.floor(Math.random() * palette.length)];
       colors[i * 3] = c.r;
@@ -243,8 +259,8 @@ export function CosmosBackdrop() {
       colors[i * 3 + 2] = c.b;
 
       const brightRoll = Math.random();
-      const isHeroStar = brightRoll > 0.94;
-      sizes[i] = isHeroStar ? 2.4 + Math.random() * 2.2 : 0.7 + Math.pow(Math.random(), 3) * 2.4;
+      const isHeroStar = brightRoll > 0.975;
+      sizes[i] = isHeroStar ? 1.8 + Math.random() * 1.4 : 0.65 + Math.pow(Math.random(), 3.2) * 1.5;
       spikes[i] = isHeroStar ? 1.0 : 0.0;
       phases[i] = Math.random();
     }
@@ -258,22 +274,22 @@ export function CosmosBackdrop() {
     return geo;
   }, []);
 
-  // 2,800 drifting volumetric cosmic dust & ember particles throughout the ecliptic plane
+  // 2,200 ultra-fine cosmic micro-dust particles
   const dustGeometry = useMemo(() => {
     const positions = new Float32Array(DUST_COUNT * 3);
     const sizes = new Float32Array(DUST_COUNT);
     const phases = new Float32Array(DUST_COUNT);
 
     for (let i = 0; i < DUST_COUNT; i++) {
-      const r = 7 + Math.random() * 50;
+      const r = 8 + Math.random() * 52;
       const theta = Math.random() * Math.PI * 2;
-      const y = (Math.random() - 0.5) * 24 * (0.4 + 0.6 * (r / 57));
+      const y = (Math.random() - 0.5) * 22 * (0.4 + 0.6 * (r / 60));
 
       positions[i * 3] = Math.cos(theta) * r;
       positions[i * 3 + 1] = y;
       positions[i * 3 + 2] = Math.sin(theta) * r;
 
-      sizes[i] = 0.7 + Math.pow(Math.random(), 2.2) * 2.6;
+      sizes[i] = 0.5 + Math.pow(Math.random(), 2.4) * 1.6;
       phases[i] = Math.random();
     }
 
@@ -284,10 +300,10 @@ export function CosmosBackdrop() {
     return geo;
   }, []);
 
-  // 27 stylized Vedic Nakshatra constellation star arcs
+  // 27 whisper-thin Vedic Nakshatra constellation filaments
   const nakshatraGeometry = useMemo(() => {
     const verts: number[] = [];
-    const radius = 82;
+    const radius = 84;
     const count = 27;
 
     for (let n = 0; n < count; n++) {
@@ -317,10 +333,10 @@ export function CosmosBackdrop() {
     return geo;
   }, []);
 
-  // Stark spherical coordinate grid
+  // Stark spherical coordinate grid (whisper-thin)
   const starkGridGeometry = useMemo(() => {
     const verts: number[] = [];
-    const radius = 78;
+    const radius = 80;
     const latLines = 8;
     const lonLines = 18;
     const segs = 48;
@@ -412,26 +428,26 @@ export function CosmosBackdrop() {
     }
 
     if (nakshatraMatRef.current) {
-      nakshatraMatRef.current.opacity = Math.max(0.02, (1 - blend) * 0.36);
+      nakshatraMatRef.current.opacity = Math.max(0.0, (1 - blend) * 0.1);
     }
 
     if (starkGridMatRef.current) {
-      starkGridMatRef.current.opacity = Math.max(0.0, blend * 0.22);
+      starkGridMatRef.current.opacity = Math.max(0.0, blend * 0.09);
     }
 
     if (nakshatraGroupRef.current) {
-      nakshatraGroupRef.current.rotation.y += delta * 0.004;
+      nakshatraGroupRef.current.rotation.y += delta * 0.003;
     }
     if (starkGridRef.current) {
-      starkGridRef.current.rotation.y -= delta * 0.006;
+      starkGridRef.current.rotation.y -= delta * 0.005;
     }
   });
 
   return (
     <group>
-      {/* Galactic Milky Way & Volumetric Nebula Dome */}
+      {/* True Pitch-Black Deep Space & Subtle Milky Way Dome */}
       <mesh renderOrder={-10}>
-        <sphereGeometry args={[160, 48, 36]} />
+        <sphereGeometry args={[165, 48, 36]} />
         <shaderMaterial
           ref={nebulaMatRef}
           vertexShader={nebulaVertexShader}
@@ -442,7 +458,7 @@ export function CosmosBackdrop() {
         />
       </mesh>
 
-      {/* 8,000-Star Astrophotography Field with Diffraction Spikes */}
+      {/* 8,500 Pinpoint Astrophotography Stars */}
       <points geometry={starGeometry} frustumCulled={false}>
         <shaderMaterial
           ref={starMatRef}
@@ -456,7 +472,7 @@ export function CosmosBackdrop() {
         />
       </points>
 
-      {/* 2,800 Drifting Volumetric Cosmic Dust & Ember Particles */}
+      {/* 2,200 Ultra-Fine Drifting Cosmic Micro-Dust */}
       <points geometry={dustGeometry} frustumCulled={false}>
         <shaderMaterial
           ref={dustMatRef}
@@ -470,21 +486,21 @@ export function CosmosBackdrop() {
         />
       </points>
 
-      {/* Vedic Nakshatra Constellation Arcs (SIDDHANTA) */}
+      {/* Whisper-Thin Vedic Nakshatra Filaments (SIDDHANTA) */}
       <group ref={nakshatraGroupRef}>
         <lineSegments geometry={nakshatraGeometry}>
           <lineBasicMaterial
             ref={nakshatraMatRef}
             color="#ffb84d"
             transparent
-            opacity={0.36}
+            opacity={0.1}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
           />
         </lineSegments>
       </group>
 
-      {/* Cyan Spherical Coordinate Grid (STARK) */}
+      {/* Whisper-Thin Spherical Astrometry Grid (STARK) */}
       <lineSegments ref={starkGridRef} geometry={starkGridGeometry}>
         <lineBasicMaterial
           ref={starkGridMatRef}

@@ -109,7 +109,7 @@ export default function App() {
               });
             }}
           >
-            <color attach="background" args={['#020308']} />
+            <color attach="background" args={['#010103']} />
             <CosmosScene onDprChange={setDpr} />
           </Canvas>
         </WebGLErrorBoundary>

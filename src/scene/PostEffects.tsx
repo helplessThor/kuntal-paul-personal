@@ -16,7 +16,7 @@ export function PostEffects() {
     chromaticOffset.set(offset, offset * 0.65);
 
     if (bloomRef.current) {
-      bloomRef.current.intensity = 1.32 + warp * 0.95;
+      bloomRef.current.intensity = 1.18 + warp * 0.9;
     }
   });
 
@@ -25,10 +25,10 @@ export function PostEffects() {
       <Bloom
         ref={bloomRef}
         mipmapBlur
-        luminanceThreshold={0.62}
-        luminanceSmoothing={0.32}
-        intensity={1.32}
-        radius={0.76}
+        luminanceThreshold={0.72}
+        luminanceSmoothing={0.28}
+        intensity={1.18}
+        radius={0.72}
       />
       <ChromaticAberration
         blendFunction={BlendFunction.NORMAL}
@@ -36,7 +36,7 @@ export function PostEffects() {
         radialModulation={false}
         modulationOffset={0.15}
       />
-      <Vignette eskil={false} offset={0.22} darkness={0.52} />
+      <Vignette eskil={false} offset={0.24} darkness={0.62} />
     </EffectComposer>
   );
 }

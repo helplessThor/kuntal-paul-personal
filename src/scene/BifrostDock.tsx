@@ -106,6 +106,7 @@ function StargateMonument({ portal, index, position, rotationY }: StargateProps)
 
   const visualMode = useCosmosStore((s) => s.visualMode);
   const activeNodeId = useCosmosStore((s) => s.activeNodeId);
+  const activeZone = useCosmosStore((s) => s.activeZone);
   const warpToNode = useCosmosStore((s) => s.warpToNode);
   const showToast = useCosmosStore((s) => s.showToast);
   const setHoveredLabel = useCosmosStore((s) => s.setHoveredLabel);
@@ -371,8 +372,8 @@ function StargateMonument({ portal, index, position, rotationY }: StargateProps)
         </mesh>
       </group>
 
-      {/* Floating 3D Portal Label (hidden while inspecting a celestial node) */}
-      {!activeNodeId && (
+      {/* Zone-Scoped Borderless Editorial Portal Label (only shown in BIFROST DOCK or on hover) */}
+      {(activeZone === 'dock' || hovered) && !activeNodeId && (
         <Html
           center
           position={[0, 4.25, 0]}
@@ -380,17 +381,28 @@ function StargateMonument({ portal, index, position, rotationY }: StargateProps)
           zIndexRange={[12, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <div
-            className={`px-2.5 py-1 rounded border text-center font-mono whitespace-nowrap transition-all duration-200 ${
-              hovered
-                ? 'bg-black/85 border-white/80 text-white scale-110 shadow-[0_0_20px_rgba(255,255,255,0.3)]'
-                : visualMode === 'siddhanta'
-                  ? 'bg-black/70 border-amber-400/45 text-amber-100'
-                  : 'bg-black/70 border-cyan-400/45 text-cyan-100'
-            }`}
-          >
-            <div className="text-[10px] font-bold tracking-[0.18em]">{portal.label}</div>
-            <div className="text-[8.5px] opacity-75">{portal.sublabel}</div>
+          <div className="flex flex-col items-center text-center font-mono whitespace-nowrap">
+            <div
+              className={`text-[10.5px] font-semibold tracking-[0.26em] uppercase drop-shadow-[0_1px_10px_rgba(0,0,0,0.98)] transition-transform duration-200 ${
+                hovered ? 'text-white scale-110' : 'text-white/90'
+              }`}
+            >
+              {portal.label}
+            </div>
+            <div
+              className={`text-[8.5px] tracking-[0.14em] mt-0.5 drop-shadow-[0_1px_8px_rgba(0,0,0,0.98)] ${
+                visualMode === 'siddhanta' ? 'text-amber-200/75' : 'text-cyan-200/75'
+              }`}
+            >
+              {portal.sublabel}
+            </div>
+            <div
+              className={`h-px w-8 mt-1 ${
+                visualMode === 'siddhanta'
+                  ? 'bg-gradient-to-r from-transparent via-amber-400/75 to-transparent'
+                  : 'bg-gradient-to-r from-transparent via-cyan-400/75 to-transparent'
+              }`}
+            />
           </div>
         </Html>
       )}

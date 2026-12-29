@@ -11,6 +11,7 @@ import {
   createCloudLayerMaterial,
   createPlanetaryRingMaterial,
   createPlanetMaterial,
+  createPulsarJetMaterial,
   createStarCoreMaterial,
   type PlanetBiome,
 } from './planetShaders';
@@ -317,6 +318,11 @@ function PlanetaryBody({ node, index, hovered, worldCenterRef }: PlanetaryBodyPr
     [spec.hasAccretion]
   );
 
+  const pulsarJetMat = useMemo(
+    () => (spec.isPulsar ? createPulsarJetMaterial('#93c5fd') : null),
+    [spec.isPulsar]
+  );
+
   useEffect(() => {
     return () => {
       planetMat.dispose();
@@ -326,8 +332,9 @@ function PlanetaryBody({ node, index, hovered, worldCenterRef }: PlanetaryBodyPr
       cloudMat?.dispose();
       ringMat?.dispose();
       accretionMat?.dispose();
+      pulsarJetMat?.dispose();
     };
-  }, [planetMat, companionMat, atmoMat, companionAtmoMat, cloudMat, ringMat, accretionMat]);
+  }, [planetMat, companionMat, atmoMat, companionAtmoMat, cloudMat, ringMat, accretionMat, pulsarJetMat]);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
@@ -355,6 +362,10 @@ function PlanetaryBody({ node, index, hovered, worldCenterRef }: PlanetaryBodyPr
 
     if (accretionMat) {
       accretionMat.uniforms.uTime.value = t;
+    }
+
+    if (pulsarJetMat) {
+      pulsarJetMat.uniforms.uTime.value = t;
     }
 
     if (ringMat) {
@@ -425,9 +436,9 @@ function PlanetaryBody({ node, index, hovered, worldCenterRef }: PlanetaryBodyPr
         </mesh>
       )}
 
-      {/* Physically-Inspired Rayleigh Atmospheric Fresnel Halo */}
+      {/* Physically-Feathered Rayleigh Atmospheric Limb Halo (zero bubble edge) */}
       <mesh material={atmoMat}>
-        <sphereGeometry args={[spec.isPulsar ? 1.05 : 1.14, 40, 32]} />
+        <sphereGeometry args={[spec.isPulsar ? 1.12 : 1.18, 40, 32]} />
       </mesh>
 
       {/* Saturn-Style Procedural Dust & Ice Planetary Ring */}
@@ -444,32 +455,14 @@ function PlanetaryBody({ node, index, hovered, worldCenterRef }: PlanetaryBodyPr
         </mesh>
       )}
 
-      {/* Collimated Relativistic Polar Jets for Millisecond Pulsar */}
-      {spec.isPulsar && (
+      {/* Feathered Volumetric Relativistic Polar Jets for Millisecond Pulsar */}
+      {spec.isPulsar && pulsarJetMat && (
         <group rotation={[0.25, 0, 0.18]}>
-          <mesh position={[0, 1.85, 0]}>
-            <coneGeometry args={[0.32, 3.1, 24, 1, true]} />
-            <meshBasicMaterial
-              color="#93c5fd"
-              transparent
-              opacity={0.34}
-              side={THREE.DoubleSide}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-              toneMapped={false}
-            />
+          <mesh position={[0, 1.95, 0]} material={pulsarJetMat}>
+            <cylinderGeometry args={[0.38, 0.06, 3.4, 24, 1, true]} />
           </mesh>
-          <mesh position={[0, -1.85, 0]} rotation={[Math.PI, 0, 0]}>
-            <coneGeometry args={[0.32, 3.1, 24, 1, true]} />
-            <meshBasicMaterial
-              color="#93c5fd"
-              transparent
-              opacity={0.34}
-              side={THREE.DoubleSide}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-              toneMapped={false}
-            />
+          <mesh position={[0, -1.95, 0]} rotation={[Math.PI, 0, 0]} material={pulsarJetMat}>
+            <cylinderGeometry args={[0.38, 0.06, 3.4, 24, 1, true]} />
           </mesh>
         </group>
       )}
@@ -590,27 +583,33 @@ function CelestialNodeItem({ node, index }: { node: CosmosNode; index: number })
         worldCenterRef={worldCenterRef}
       />
 
-      {/* Crisp Floating 3D Beacon Label (hidden while inspecting a node) */}
-      {!activeNodeId && (
+      {/* Pure Cinema Spatial Reticle Callout — strictly hover-only, zero boxed clutter at rest */}
+      {hovered && !activeNodeId && (
         <Html
           center
-          position={[0, 2.15, 0]}
-          distanceFactor={24}
-          zIndexRange={[10, 0]}
+          position={[0, 2.25, 0]}
+          distanceFactor={20}
+          zIndexRange={[14, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <div
-            className={`px-2.5 py-0.5 rounded border text-[10px] font-mono tracking-[0.18em] uppercase whitespace-nowrap transition-all duration-200 ${
-              hovered
-                ? visualMode === 'siddhanta'
-                  ? 'bg-amber-950/90 border-amber-300 text-amber-100 scale-110 shadow-[0_0_14px_rgba(255,184,77,0.55)]'
-                  : 'bg-cyan-950/90 border-cyan-300 text-cyan-100 scale-110 shadow-[0_0_14px_rgba(0,229,255,0.55)]'
-                : visualMode === 'siddhanta'
-                  ? 'bg-black/55 border-amber-500/35 text-amber-200/85'
-                  : 'bg-black/55 border-cyan-500/35 text-cyan-200/85'
-            }`}
-          >
-            {node.shortLabel}
+          <div className="flex flex-col items-center whitespace-nowrap">
+            <div className="text-[11px] font-mono font-semibold tracking-[0.28em] uppercase text-white drop-shadow-[0_1px_10px_rgba(0,0,0,0.98)]">
+              {node.name}
+            </div>
+            <div
+              className={`text-[8.5px] font-mono tracking-[0.2em] uppercase mt-0.5 drop-shadow-[0_1px_8px_rgba(0,0,0,0.98)] ${
+                visualMode === 'siddhanta' ? 'text-amber-300/85' : 'text-cyan-300/85'
+              }`}
+            >
+              {node.badge ?? node.shortLabel}
+            </div>
+            <div
+              className={`w-px h-4 mt-1 ${
+                visualMode === 'siddhanta'
+                  ? 'bg-gradient-to-b from-amber-300/80 to-transparent'
+                  : 'bg-gradient-to-b from-cyan-300/80 to-transparent'
+              }`}
+            />
           </div>
         </Html>
       )}
@@ -666,13 +665,13 @@ export function CelestialNodes() {
   return (
     <group>
       <lineSegments geometry={orbitGeos[0]}>
-        <lineBasicMaterial ref={orbitMat1} color="#ffb84d" transparent opacity={0.18} depthWrite={false} />
+        <lineBasicMaterial ref={orbitMat1} color="#ffb84d" transparent opacity={0.07} depthWrite={false} />
       </lineSegments>
       <lineSegments geometry={orbitGeos[1]}>
-        <lineBasicMaterial ref={orbitMat2} color="#ffb84d" transparent opacity={0.13} depthWrite={false} />
+        <lineBasicMaterial ref={orbitMat2} color="#ffb84d" transparent opacity={0.05} depthWrite={false} />
       </lineSegments>
       <lineSegments geometry={orbitGeos[2]}>
-        <lineBasicMaterial ref={orbitMat3} color="#ffb84d" transparent opacity={0.09} depthWrite={false} />
+        <lineBasicMaterial ref={orbitMat3} color="#ffb84d" transparent opacity={0.035} depthWrite={false} />
       </lineSegments>
 
       {COSMOS_NODES.map((node, index) => (
