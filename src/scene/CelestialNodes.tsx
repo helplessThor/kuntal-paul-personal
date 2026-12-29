@@ -15,6 +15,194 @@ import {
   createStarCoreMaterial,
   type PlanetBiome,
 } from './planetShaders';
+import { createStarSpriteTexture } from './textures';
+
+// ============================================================================
+// SHARED PROCEDURAL FACETED ASTEROID / ICE-ROCK GEOMETRY FOR PLANETARY RINGS
+// ============================================================================
+let cachedRingRockGeo: THREE.BufferGeometry | null = null;
+
+function getSharedRingRockGeometry(): THREE.BufferGeometry {
+  if (cachedRingRockGeo) return cachedRingRockGeo;
+  const geo = new THREE.IcosahedronGeometry(1, 1);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const jag =
+      0.78 +
+      0.24 * Math.sin(x * 4.7 + y * 3.1) +
+      0.18 * Math.cos(y * 5.3 - z * 4.1) +
+      0.12 * Math.sin(z * 6.7 + x * 2.9);
+    pos.setXYZ(i, x * jag, y * jag, z * jag);
+  }
+  geo.computeVertexNormals();
+  cachedRingRockGeo = geo;
+  return geo;
+}
+
+const RING_ROCK_COUNT = 360;
+const RING_MOTE_COUNT = 480;
+
+interface RingRockBeltProps {
+  inner: number;
+  outer: number;
+  colorA: string;
+  colorB: string;
+  medallionMode?: boolean;
+  seed: number;
+}
+
+function RingRockBelt({ inner, outer, colorA, colorB, medallionMode, seed }: RingRockBeltProps) {
+  const groupRef = useRef<THREE.Group>(null);
+  const rocksRef = useRef<THREE.InstancedMesh>(null);
+  const rockGeo = useMemo(() => getSharedRingRockGeometry(), []);
+  const moteSprite = useMemo(() => createStarSpriteTexture(), []);
+
+  // Deterministic pseudo-random helper so each planet's rock belt is stable across renders
+  const moteGeometry = useMemo(() => {
+    let s = Math.floor(seed * 1000) + 17;
+    const rand = () => {
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      return s / 4294967296;
+    };
+
+    const positions = new Float32Array(RING_MOTE_COUNT * 3);
+    const colors = new Float32Array(RING_MOTE_COUNT * 3);
+    const cA = new THREE.Color(colorA);
+    const cB = new THREE.Color(colorB);
+    const ice = new THREE.Color('#f8fafc');
+    const tmp = new THREE.Color();
+
+    let placed = 0;
+    let attempts = 0;
+    while (placed < RING_MOTE_COUNT && attempts < RING_MOTE_COUNT * 4) {
+      attempts++;
+      const t = rand();
+      // Skip Cassini division or Medallion tier gaps so particles match shader rings
+      if (medallionMode) {
+        if ((t > 0.235 && t < 0.265) || (t > 0.485 && t < 0.515) || (t > 0.735 && t < 0.765)) continue;
+      } else if (t > 0.57 && t < 0.65) {
+        continue;
+      }
+
+      const r = inner + t * (outer - inner);
+      const a = rand() * Math.PI * 2;
+      const z = (rand() - 0.5) * 0.045;
+
+      positions[placed * 3] = Math.cos(a) * r;
+      positions[placed * 3 + 1] = Math.sin(a) * r;
+      positions[placed * 3 + 2] = z;
+
+      tmp.copy(cA).lerp(cB, t).lerp(ice, rand() * 0.55);
+      colors[placed * 3] = tmp.r;
+      colors[placed * 3 + 1] = tmp.g;
+      colors[placed * 3 + 2] = tmp.b;
+      placed++;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geo;
+  }, [inner, outer, colorA, colorB, medallionMode, seed]);
+
+  useEffect(() => {
+    const mesh = rocksRef.current;
+    if (!mesh) return;
+
+    let s = Math.floor(seed * 9973) + 41;
+    const rand = () => {
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      return s / 4294967296;
+    };
+
+    const dummy = new THREE.Object3D();
+    const cA = new THREE.Color(colorA);
+    const cB = new THREE.Color(colorB);
+    const stone = new THREE.Color('#94a3b8');
+    const ice = new THREE.Color('#f1f5f9');
+    const bronze = new THREE.Color('#cd7f32');
+    const silver = new THREE.Color('#cbd5e1');
+    const gold = new THREE.Color('#fbbf24');
+    const platinum = new THREE.Color('#e0f2fe');
+    const tmpCol = new THREE.Color();
+
+    let placed = 0;
+    let attempts = 0;
+    while (placed < RING_ROCK_COUNT && attempts < RING_ROCK_COUNT * 4) {
+      attempts++;
+      const t = rand();
+      if (medallionMode) {
+        if ((t > 0.235 && t < 0.265) || (t > 0.485 && t < 0.515) || (t > 0.735 && t < 0.765)) continue;
+      } else if (t > 0.57 && t < 0.65) {
+        continue;
+      }
+
+      const r = inner + t * (outer - inner);
+      const a = rand() * Math.PI * 2;
+      const z = (rand() - 0.5) * 0.055;
+
+      // Power-law asteroid size distribution: mostly small pebbles + occasional shepherd boulders
+      const baseSize = 0.013 + Math.pow(rand(), 2.9) * 0.068;
+      dummy.position.set(Math.cos(a) * r, Math.sin(a) * r, z);
+      dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+      dummy.scale.set(
+        baseSize * (0.7 + rand() * 0.7),
+        baseSize * (0.6 + rand() * 0.7),
+        baseSize * (0.55 + rand() * 0.7)
+      );
+      dummy.updateMatrix();
+      mesh.setMatrixAt(placed, dummy.matrix);
+
+      if (medallionMode) {
+        const tierCol = t < 0.25 ? bronze : t < 0.5 ? silver : t < 0.75 ? gold : platinum;
+        tmpCol.copy(tierCol).lerp(stone, rand() * 0.25);
+      } else {
+        tmpCol.copy(cA).lerp(cB, t);
+        tmpCol.lerp(rand() > 0.45 ? stone : ice, rand() * 0.48);
+      }
+      mesh.setColorAt(placed, tmpCol);
+      placed++;
+    }
+
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [inner, outer, colorA, colorB, medallionMode, seed]);
+
+  useEffect(() => {
+    return () => {
+      moteGeometry.dispose();
+    };
+  }, [moteGeometry]);
+
+  useFrame((_, delta) => {
+    if (groupRef.current) {
+      groupRef.current.rotation.z += delta * 0.085;
+    }
+  });
+
+  return (
+    <group ref={groupRef}>
+      <instancedMesh ref={rocksRef} args={[rockGeo, undefined, RING_ROCK_COUNT]}>
+        <meshStandardMaterial roughness={0.72} metalness={0.26} />
+      </instancedMesh>
+      <points geometry={moteGeometry}>
+        <pointsMaterial
+          map={moteSprite}
+          size={0.048}
+          vertexColors
+          transparent
+          opacity={0.72}
+          sizeAttenuation
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </points>
+    </group>
+  );
+}
 
 interface PlanetSpec {
   biome: PlanetBiome;
@@ -414,9 +602,19 @@ function PlanetaryBody({ node, index, hovered, worldCenterRef }: PlanetaryBodyPr
         </group>
 
         {spec.ring && ringMat && (
-          <mesh rotation={[spec.ring.tiltX, 0, spec.ring.tiltZ]} material={ringMat}>
-            <ringGeometry args={[spec.ring.inner, spec.ring.outer, 96]} />
-          </mesh>
+          <group rotation={[spec.ring.tiltX, 0, spec.ring.tiltZ]}>
+            <mesh material={ringMat}>
+              <ringGeometry args={[spec.ring.inner, spec.ring.outer, 96]} />
+            </mesh>
+            <RingRockBelt
+              inner={spec.ring.inner}
+              outer={spec.ring.outer}
+              colorA={spec.ring.colorA}
+              colorB={spec.ring.colorB}
+              medallionMode={spec.ring.medallionMode}
+              seed={spec.seed}
+            />
+          </group>
         )}
       </group>
     );
@@ -441,11 +639,21 @@ function PlanetaryBody({ node, index, hovered, worldCenterRef }: PlanetaryBodyPr
         <sphereGeometry args={[spec.isPulsar ? 1.12 : 1.18, 40, 32]} />
       </mesh>
 
-      {/* Saturn-Style Procedural Dust & Ice Planetary Ring */}
+      {/* Saturn-Style Procedural Dust Sheet + 3D Instanced Rock & Ice Particle Belt */}
       {spec.ring && ringMat && (
-        <mesh rotation={[spec.ring.tiltX, 0, spec.ring.tiltZ]} material={ringMat}>
-          <ringGeometry args={[spec.ring.inner, spec.ring.outer, 112]} />
-        </mesh>
+        <group rotation={[spec.ring.tiltX, 0, spec.ring.tiltZ]}>
+          <mesh material={ringMat}>
+            <ringGeometry args={[spec.ring.inner, spec.ring.outer, 112]} />
+          </mesh>
+          <RingRockBelt
+            inner={spec.ring.inner}
+            outer={spec.ring.outer}
+            colorA={spec.ring.colorA}
+            colorB={spec.ring.colorB}
+            medallionMode={spec.ring.medallionMode}
+            seed={spec.seed}
+          />
+        </group>
       )}
 
       {/* Relativistic Plasma Accretion Disk */}
@@ -646,7 +854,7 @@ export function CelestialNodes() {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
       return geo;
     };
-    return [makeOrbit(13.5, 0, 120), makeOrbit(23.5, 0, 160), makeOrbit(32.5, 4.8, 180)];
+    return [makeOrbit(22.0, 0, 140), makeOrbit(39.0, 0, 180), makeOrbit(57.0, 7.5, 220)];
   }, []);
 
   useEffect(() => {

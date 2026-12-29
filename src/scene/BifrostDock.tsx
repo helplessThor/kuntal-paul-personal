@@ -415,16 +415,16 @@ export function BifrostDock() {
 
   // Semicircle of 5 Interdimensional Stargate Monuments below the southern ecliptic plane
   const placements = useMemo(() => {
-    const radius = 15.5;
+    const radius = 20.0;
     return BIFROST_PORTALS.map((portal, idx) => {
       const t = idx / (BIFROST_PORTALS.length - 1);
       const angle = THREE.MathUtils.lerp(-Math.PI * 0.28, Math.PI * 0.28, t);
       const x = Math.sin(angle) * radius;
-      const z = Math.cos(angle) * radius - 7.5;
+      const z = Math.cos(angle) * radius - 9.0;
       return {
         portal,
         index: idx,
-        position: [x, -11.5, z] as [number, number, number],
+        position: [x, -17.5, z] as [number, number, number],
         rotationY: angle,
       };
     });
@@ -435,8 +435,8 @@ export function BifrostDock() {
   return (
     <group>
       {/* Subtle Southern Ecliptic Stargate Causeway Arc */}
-      <mesh position={[0, -11.58, -7.5]} rotation={[Math.PI * 0.5, 0, 0]}>
-        <ringGeometry args={[14.9, 16.1, 72, 1, Math.PI * 0.19, Math.PI * 0.62]} />
+      <mesh position={[0, -17.58, -9.0]} rotation={[Math.PI * 0.5, 0, 0]}>
+        <ringGeometry args={[19.3, 20.7, 72, 1, Math.PI * 0.19, Math.PI * 0.62]} />
         <meshBasicMaterial
           color={dockAccent}
           transparent

@@ -91,7 +91,7 @@ export default function App() {
         <WebGLErrorBoundary>
           <Canvas
             dpr={dpr}
-            camera={{ position: [0, 7.2, 18.5], fov: 50, near: 0.1, far: 300 }}
+            camera={{ position: [0, 11.5, 29.0], fov: 50, near: 0.1, far: 500 }}
             gl={{
               antialias: true,
               powerPreference: 'high-performance',

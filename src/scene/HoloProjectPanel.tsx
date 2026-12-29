@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { ArrowRight, ExternalLink, RotateCcw, Sparkles, Star } from 'lucide-react';
@@ -18,6 +18,8 @@ export function HoloProjectPanel() {
   const returnToCore = useCosmosStore((s) => s.returnToCore);
 
   const anchorRef = useRef<THREE.Group>(null);
+  const [zoomedClose, setZoomedClose] = useState(false);
+  const zoomedCloseRef = useRef(false);
   const tmpOutward = useMemo(() => new THREE.Vector3(), []);
   const tmpRight = useMemo(() => new THREE.Vector3(), []);
   const upVec = useMemo(() => new THREE.Vector3(0, 1, 0), []);
@@ -44,9 +46,17 @@ export function HoloProjectPanel() {
       .copy(nodePos)
       .addScaledVector(tmpRight, lateralOffset)
       .add(new THREE.Vector3(0, 0.05 + floatY, 0));
+
+    // Auto-hide 3D HoloPanel when user zooms in close to inspect planet surface & 3D ring rocks
+    const distToPlanet = state.camera.position.distanceTo(nodePos);
+    const shouldHide = distToPlanet < node.scale * 4.6;
+    if (shouldHide !== zoomedCloseRef.current) {
+      zoomedCloseRef.current = shouldHide;
+      setZoomedClose(shouldHide);
+    }
   });
 
-  if (!node || isWarping) return null;
+  if (!node || isWarping || zoomedClose) return null;
 
   const repoMetric = node.repoName ? githubRepos[node.repoName.toLowerCase()] : undefined;
   const isSiddhanta = visualMode === 'siddhanta';

@@ -467,7 +467,7 @@ export function GolayantraCore() {
 
   return (
     <group onPointerOver={handleOver} onPointerOut={handleOut} onClick={handleClick}>
-      <pointLight ref={coreLightRef} position={[0, 0, 0]} distance={48} decay={1.3} />
+      <pointLight ref={coreLightRef} position={[0, 0, 0]} distance={105} decay={1.05} />
 
       {/* 4 Sleek Outer Surya-Golayantra Astronomical Gimbal Rings */}
       <mesh ref={ring0Ref}>

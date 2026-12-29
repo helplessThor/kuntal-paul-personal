@@ -266,7 +266,7 @@ export function CosmosBackdrop() {
     ];
 
     for (let i = 0; i < STAR_COUNT; i++) {
-      const r = 52 + Math.random() * 102;
+      const r = 95 + Math.random() * 140;
       const theta = Math.random() * Math.PI * 2;
       // Concentrate 40% of stars near the natural diagonal Milky Way band
       const inBand = Math.random() < 0.4;
@@ -318,9 +318,9 @@ export function CosmosBackdrop() {
     const phases = new Float32Array(DUST_COUNT);
 
     for (let i = 0; i < DUST_COUNT; i++) {
-      const r = 8 + Math.random() * 52;
+      const r = 12 + Math.random() * 80;
       const theta = Math.random() * Math.PI * 2;
-      const y = (Math.random() - 0.5) * 22 * (0.4 + 0.6 * (r / 60));
+      const y = (Math.random() - 0.5) * 32 * (0.4 + 0.6 * (r / 92));
 
       positions[i * 3] = Math.cos(theta) * r;
       positions[i * 3 + 1] = y;
@@ -340,7 +340,7 @@ export function CosmosBackdrop() {
   // 27 whisper-thin Vedic Nakshatra constellation filaments
   const nakshatraGeometry = useMemo(() => {
     const verts: number[] = [];
-    const radius = 84;
+    const radius = 140;
     const count = 27;
 
     for (let n = 0; n < count; n++) {
@@ -373,7 +373,7 @@ export function CosmosBackdrop() {
   // Stark spherical coordinate grid (whisper-thin)
   const starkGridGeometry = useMemo(() => {
     const verts: number[] = [];
-    const radius = 80;
+    const radius = 135;
     const latLines = 8;
     const lonLines = 18;
     const segs = 48;
@@ -484,7 +484,7 @@ export function CosmosBackdrop() {
     <group>
       {/* True Pitch-Black Deep Space & Subtle Milky Way Dome */}
       <mesh renderOrder={-10}>
-        <sphereGeometry args={[165, 48, 36]} />
+        <sphereGeometry args={[260, 48, 36]} />
         <shaderMaterial
           ref={nebulaMatRef}
           vertexShader={nebulaVertexShader}

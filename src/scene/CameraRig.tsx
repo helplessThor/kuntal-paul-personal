@@ -81,30 +81,30 @@ export function CameraRig() {
       lastTrackedNodePos.current = nodePos.clone();
     } else if (activeZone === 'tesseract' || tesseractOpen) {
       endLookAt.set(0, 0, 0);
-      endPos.set(0, 3.8 * distMultiplier, 14.5 * distMultiplier);
+      endPos.set(0, 4.6 * distMultiplier, 16.5 * distMultiplier);
       lastTrackedNodePos.current = null;
     } else if (activeZone === 'orbit1') {
       endLookAt.set(0, 0, 0);
-      endPos.set(0, 14 * distMultiplier, 22 * distMultiplier);
+      endPos.set(0, 22 * distMultiplier, 36 * distMultiplier);
       lastTrackedNodePos.current = null;
     } else if (activeZone === 'orbit2') {
       endLookAt.set(0, 0, 0);
-      endPos.set(16 * distMultiplier, 21 * distMultiplier, 33 * distMultiplier);
+      endPos.set(26 * distMultiplier, 36 * distMultiplier, 58 * distMultiplier);
       lastTrackedNodePos.current = null;
     } else if (activeZone === 'archives') {
-      const archivePos = cosmosRuntime.nodePositions.get('research-archives') ?? new THREE.Vector3(21, 5.4, 24);
+      const archivePos = cosmosRuntime.nodePositions.get('research-archives') ?? new THREE.Vector3(37, 8.5, 43);
       tmpOutward.copy(archivePos).setY(0).normalize();
       endLookAt.copy(archivePos);
-      endPos.copy(archivePos).addScaledVector(tmpOutward, 14 * distMultiplier).add(new THREE.Vector3(0, 4.5, 0));
+      endPos.copy(archivePos).addScaledVector(tmpOutward, 18 * distMultiplier).add(new THREE.Vector3(0, 6.0, 0));
       lastTrackedNodePos.current = null;
     } else if (activeZone === 'dock') {
-      endLookAt.set(0, -9.8, 5.5);
-      endPos.set(0, -7.6, 22.0 * distMultiplier);
+      endLookAt.set(0, -15.5, 7.5);
+      endPos.set(0, -12.8, 28.0 * distMultiplier);
       lastTrackedNodePos.current = null;
     } else {
       // Default Core view
       endLookAt.set(0, 0, 0);
-      endPos.set(0, 7.2 * distMultiplier, 18.5 * distMultiplier);
+      endPos.set(0, 11.5 * distMultiplier, 29.0 * distMultiplier);
       lastTrackedNodePos.current = null;
     }
 
@@ -236,8 +236,8 @@ export function CameraRig() {
       enableDamping
       dampingFactor={0.06}
       enablePan={false}
-      minDistance={4.2}
-      maxDistance={68}
+      minDistance={2.4}
+      maxDistance={130}
       rotateSpeed={0.68}
       zoomSpeed={0.85}
     />
