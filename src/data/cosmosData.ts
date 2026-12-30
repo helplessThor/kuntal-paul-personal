@@ -273,6 +273,7 @@ export const COSMOS_NODES: CosmosNode[] = [
     scale: 1.4,
     accentSiddhanta: '#f97316',
     accentStark: '#22d3ee',
+    liveUrl: 'https://cupola-os.kuntalpauloriginal.workers.dev',
     badge: 'Automotive OS + AI Agent',
   },
   {
